@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+#
+# Development entrypoint for the Rails container.
+#
+#   1. Removes a stale tmp/pids/server.pid left behind by a previous
+#      (crashed or SIGKILLed) server run - otherwise Rails/Puma refuses to
+#      boot with "A server is already running".
+#   2. Makes sure the gems required by the (live-mounted) Gemfile.lock are
+#      installed: `bundle check`, falling back to `bundle install`. The image
+#      gem set is fixed at build time, so after in-container gem changes this
+#      self-heals a recreated container on its next start.
+#   3. Runs `bin/rails db:prepare` so the database exists, is migrated and
+#      seeded before the first request (safe to re-run; it is a no-op when
+#      the schema is already in place).
+#   4. Starts the web server in the foreground (exec => signals work).
+
+set -euo pipefail
+
+echo "[entrypoint] Removing stale PID file (if any)..."
+mkdir -p tmp/pids
+rm -f tmp/pids/server.pid
+
+echo "[entrypoint] Checking gems (bundle check / install)..."
+bundle check || bundle install
+
+echo "[entrypoint] Preparing database (db:prepare)..."
+bin/rails db:prepare
+
+echo "[entrypoint] Starting Rails web server on ${RAILS_SERVER_PORT:-3000}..."
+exec bin/rails server -b "${RAILS_SERVER_BIND:-0.0.0.0}" -p "${RAILS_SERVER_PORT:-3000}"
