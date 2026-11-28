@@ -1,0 +1,40 @@
+<% content_for :title do %>
+  Rails 8 + MySQL + Hotwire
+<% end %>
+
+<main class="welcome">
+  <h1>Rails 8 + MySQL + Hotwire</h1>
+  <p class="lead">A Dockerized full-stack starter: Rails, MySQL 8.4 and Hotwire (Turbo &amp; Stimulus) - no Node, no TypeScript, no build step.</p>
+
+  <section>
+    <h2>Stack</h2>
+    <ul>
+      <li>Ruby: <code><%= RUBY_VERSION %></code></li>
+      <li>Rails: <code><%= Rails.version %></code></li>
+      <li>MySQL: <code><%= @mysql_version %></code> (service <code>db</code>, private compose network)</li>
+      <li>Front-end: Turbo &amp; Stimulus via Importmaps (no JavaScript build tooling)</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Stimulus demo</h2>
+    <p>
+      <button type="button"
+              data-controller="counter"
+              data-action="click->counter#increment">
+        Click me: <span data-counter-target="count">0</span> times
+      </button>
+    </p>
+    <p>Wired by <code>app/javascript/controllers/counter_controller.js</code> - plain JavaScript, no bundler.</p>
+  </section>
+
+  <section>
+    <h2>Turbo demo</h2>
+    <turbo-frame id="time">
+      <%= render "welcome/time" %>
+    </turbo-frame>
+    <p>
+      <a href="<%= server_time_path %>" data-turbo-frame="time">Refresh the clock (Turbo frame swap - no page reload)</a>
+    </p>
+  </section>
+</main>

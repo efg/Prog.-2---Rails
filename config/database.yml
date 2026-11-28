@@ -1,0 +1,30 @@
+# MySQL. Versions 5.6.4 and up are supported.
+#
+# Connection settings come from environment variables (see .env.example):
+#   DB_HOST / DB_PORT / DB_USERNAME / DB_PASSWORD / DB_NAME
+# Inside `docker compose` the DB service is reachable as "db" on the
+# private compose network - no public port is exposed.
+
+default: &default
+  adapter: mysql2
+  encoding: utf8mb4
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS", 5) %>
+  host: <%= ENV.fetch("DB_HOST") { "db" } %>
+  port: <%= ENV.fetch("DB_PORT") { 3306 } %>
+  username: <%= ENV.fetch("DB_USERNAME") { "root" } %>
+  password: <%= ENV.fetch("DB_PASSWORD") { "" } %>
+
+development:
+  <<: *default
+  database: <%= ENV.fetch("DB_NAME") { "rails_dev" } %>
+
+test:
+  <<: *default
+  # Separate database so `db:test:prepare` never touches your development data.
+  database: <%= (ENV.fetch("DB_NAME") { "rails_dev" } + "_test") %>
+
+production:
+  <<: *default
+  database: <%= ENV.fetch("DB_NAME") { "rails_dev" } %>
+  username: <%= ENV.fetch("DB_USERNAME") { "rails" } %>
+  password: <%= ENV.fetch("DB_PASSWORD") { "" } %>
