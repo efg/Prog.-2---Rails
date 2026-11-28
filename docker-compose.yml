@@ -1,0 +1,114 @@
+# ===========================================================================
+# Rails + MySQL + Hotwire - development environment
+#
+# Quick start:
+#   1. cp .env.example .env      (then edit the values if you like)
+#   2. docker compose up --build
+#   3. open http://localhost:3000  (app)  and  http://localhost:8080 (PHPMyAdmin)
+# ===========================================================================
+
+name: rails-mysql-hotwire
+
+services:
+  db:
+    image: mysql:8.4
+    container_name: rails_dev_db
+    restart: unless-stopped
+    environment:
+      # Root password for the MySQL server
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env (copy .env.example to .env)}
+      # Application database + user (used by Rails)
+      MYSQL_DATABASE: ${DB_NAME:?Set DB_NAME in .env}
+      MYSQL_USER: ${DB_USERNAME:?Set DB_USERNAME in .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    # Sensible defaults for a dev database
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - rails_dev_db_data:/var/lib/mysql   # named volume: data survives container rebuilds
+      # One-time init script: creates the test database + grants the app user
+      # (only runs on first initialization of an empty data volume).
+      - ./db-init:/docker-entrypoint-initdb.d/custom:ro
+    healthcheck:
+      # "mysqladmin ping" succeeds only once the server accepts connections.
+      # depends_on: service_healthy guarantees Rails never races the DB.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - app_network
+    # NOTE: intentionally NO "ports:" mapping - MySQL is reachable only on
+    # the private compose network. Use PHPMyAdmin for GUI access.
+
+  phpmyadmin:
+    image: phpmyadmin:5.2
+    container_name: rails_dev_phpmyadmin
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PMA_HOST: ${PMA_HOST:-db}
+      PMA_PORT: "3306"
+      PMA_USER: ${DB_USERNAME:?Set DB_USERNAME in .env}
+      PMA_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports:
+      - "${PMA_HTTP_PORT:-8080}:80"       # public GUI, e.g. http://localhost:8080
+    networks:
+      - app_network
+
+  rails:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rails_dev_web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy        # never start Rails before the DB is ready
+    env_file:
+      - .env                              # DB_HOST / DB_NAME / DB_USERNAME / DB_PASSWORD
+    environment:
+      RAILS_ENV: development
+      RAILS_SERVER_BIND: 0.0.0.0
+      RAILS_SERVER_PORT: "3000"
+    ports:
+      - "${RAILS_HTTP_PORT:-3000}:3000"   # public app port (override if 3000 is busy)
+    volumes:
+      # Live code reloading: your local files shadow the image copies.
+      - ./app:/rails/app
+      - ./config:/rails/config
+      - ./db:/rails/db
+      - ./lib:/rails/lib
+      - ./app/assets:/rails/app/assets
+      # Gemfile + Gemfile.lock ("relational mapping"): the pair is baked into
+      # the image at build time (see Dockerfile, so a fresh clone is
+      # self-contained) AND bind-mounted here, so your local copies are the
+      # live source of truth at runtime - they shadow the image copies.
+      # `bundle install` inside the container therefore updates Gemfile.lock
+      # in place on disk, retaining the pinned versions of unchanged gems.
+      # If container creation ever fails with "not a directory", one of these
+      # files is missing from your checkout - restore it with git, then retry.
+      - ./Gemfile:/rails/Gemfile
+      - ./Gemfile.lock:/rails/Gemfile.lock
+      # Keep logs and tmp on the host so `tail -f log/development.log` works.
+      - ./log:/rails/log
+      - ./tmp:/rails/tmp
+    networks:
+      - app_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:3000/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+volumes:
+  rails_dev_db_data:
+
+networks:
+  app_network:
+    driver: bridge
