@@ -1,0 +1,29 @@
+# Keep the Docker build context small and fast.
+
+# Version control
+.git
+.gitignore
+
+# Environment files - never bake credentials into the image.
+.env
+.env.*
+!.env.example
+
+# Logs and temporary files
+log/*
+tmp/*
+!log/.keep
+!tmp/.keep
+
+# Compiled/compiled-asset caches
+public/assets
+public/cache
+public/test
+node_modules
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
